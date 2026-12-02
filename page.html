@@ -71,7 +71,7 @@ textarea{min-height:56px;resize:vertical}
 </head>
 <body>
 <header>
-<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v6 · 固定运费4元</div>
+<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v7 · 只有冰/常温</div>
   <h1><span id="title">派单 · 送单</span><small id="who"></small></h1>
   <nav id="nav"></nav>
 </header>
@@ -109,7 +109,7 @@ function bindRole(){document.querySelectorAll('[data-role]').forEach(b=>b.onclic
 // ---------------- 一句话发单解析 ----------------
 function parseQuick(text){
   let raw = String(text||'').trim();
-  raw = raw.replace(/去冰|少冰|多冰|加冰|冰块/g, '冰').replace(/不要冰|不加冰|常温的|热的|温的/g, (m)=> m.includes('冰') ? '不冰' : '常温');
+  raw = raw.replace(/去冰|少冰|多冰|加冰|冰块/g, '冰').replace(/不要冰|不加冰|温的|热的/g, '常温');
   if(!raw) return null;
   const r = {name:'',phone:'',ice:'',cups:[],total:0,cod:'',fee:''};
   let t = raw;
@@ -117,7 +117,7 @@ function parseQuick(text){
   const m = t.match(/(1[3-9]\d{9})/);
   if(m){ r.phone = m[1]; t = t.replace(m[0],' '); }
   // 冰度 + 杯数：支持 "10杯冰的" "冰10杯" "不冰5杯"
-  const ICE = ['不冰','常温','冰'];
+  const ICE = ['常温','冰'];
   let work = t, agg = {};
   for(const k of ICE){
     // 杯数在前：10杯冰 / 10杯冰的 / 10杯的冰
@@ -150,7 +150,7 @@ function parseQuick(text){
 let nd={ice:{}, fee:'', quick:'', name:'', note:''};
 function viewPub(){
   const free=S.orders.filter(o=>o.st==='wait');
-  const iceBtns=['冰','不冰','常温'].map(k=>{
+  const iceBtns=['冰','常温'].map(k=>{
     const n=nd.ice[k]||0;
     return '<div class="iceRow"><span class="iceName">'+k+'</span>'+
       '<button class="iceBtn" data-ice="-1" data-k="'+k+'">−</button>'+
