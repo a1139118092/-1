@@ -71,7 +71,7 @@ textarea{min-height:56px;resize:vertical}
 </head>
 <body>
 <header>
-<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v10 · 输入不被打断 · 删除能同步</div>
+<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v11 · 切身份先确认</div>
   <h1><span id="title">派单 · 送单</span><small id="who"></small></h1>
   <nav id="nav"></nav>
 </header>
@@ -102,9 +102,18 @@ function viewRole(){
    '<button class="btn sec" data-role="rider">我是骑手<br><small style="color:#8b93a3;font-weight:400">抢单、接单、确认送达、看自己的结算</small></button>'+
    '</div><div class="hint">角色存在这台手机浏览器里，随时能在右上角页面里切换。</div></div>';
 }
-function bindRole(){document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{S.role=b.dataset.role;save();
-  if(S.role==='rider'&&!S.riders.length)toast('先让派单的在「骑手」里加你');
-  tab=S.role==='rider'?'grabb':'pub';render()})}
+function setRole(role){
+  if(S.role===role){ tab=role==='rider'?'grabb':'pub'; render(); return }
+  const msg = role==='rider' ? '切到骑手界面？\n（要切回来：点底部「我」→ 派单）' : '切回派单界面？';
+  if(!confirm(msg)) return;
+  S.role=role; save();
+  // 把网址里的 b=1 / r=1 去掉，否则刷新又会被强行掰回来
+  try{ const u=new URL(location.href); u.searchParams.delete('b'); u.searchParams.delete('r'); history.replaceState(null,'',u); }catch(e){}
+  if(role==='rider'&&!S.riders.length) toast('先让派单的在「骑手」里加你');
+  tab = role==='rider' ? (S.me?'grabb':'rlogin') : 'pub';
+  render();
+}
+function bindRole(){document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>setRole(b.dataset.role))}
 
 
 // ---------------- 一句话发单解析 ----------------
@@ -412,7 +421,7 @@ function viewMe(){
    '<div class="hint">共 '+S.orders.length+' 单 · 待抢 '+S.orders.filter(o=>o.st==='wait').length+' · 配送中 '+S.orders.filter(o=>o.st==='send'||o.st==='grab').length+' · 已送达 '+S.orders.filter(o=>o.st==='done').length+'</div></div>';
 }
 function bindMe(){
-  document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{S.role=b.dataset.role;save();tab=S.role==='rider'?'grabb':'pub';render()});
+  document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>setRole(b.dataset.role));
   const lg=document.getElementById('doLogin');
   if(lg) lg.onclick=async()=>{
     const name=document.getElementById('loginName').value.trim();
