@@ -71,7 +71,7 @@ textarea{min-height:56px;resize:vertical}
 </head>
 <body>
 <header>
-<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v9 · 输入不被打断</div>
+<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v10 · 输入不被打断 · 删除能同步</div>
   <h1><span id="title">派单 · 送单</span><small id="who"></small></h1>
   <nav id="nav"></nav>
 </header>
@@ -82,6 +82,7 @@ const KEY='rider_dispatch_v1';
 const FEE=4;   // 每单骑手运费固定 4 元
 const S=Object.assign({riders:[],orders:[],role:'',me:'',seq:1000,bot:'',botToken:'',webhook:''},JSON.parse(localStorage.getItem(KEY)||'{}'));
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const tomb=(kind,id)=>{ if(!S.dels)S.dels={orders:[],riders:[]}; const a=S.dels[kind]||(S.dels[kind]=[]); if(!a.includes(id))a.push(id); };
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad=n=>String(n).padStart(2,'0');
 const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -259,7 +260,7 @@ function bindPub(){
     save(); pushToBot(S.orders[0]);
     nd={ice:{},fee:''}; toast('已发给骑手 #'+S.seq); render();
   };
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('删掉这单？')){S.orders=S.orders.filter(o=>o.id!==b.dataset.del);save();render()}});
+
 }
 
 // ---------------- 派单：订单看板 ----------------
@@ -379,7 +380,7 @@ function bindRiders(){
     rnEl.value=''; rpEl.value=''; rnEl.focus();
     toast('已添加 '+n);
   };
-  document.querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{if(!confirm('删除骑手？历史单保留'))return;S.riders=S.riders.filter(x=>x.id!==b.dataset.dr);save();render()});
+
 }
 
 // ---------------- 我的 / 同步 ----------------
@@ -488,24 +489,34 @@ async function syncNow(verbose){
     if(!r.ok)throw new Error('HTTP '+r.status);
     const remote=await r.json();
     const merged=mergeState(S,remote);
+    const changed=JSON.stringify([S.orders,S.riders])!==JSON.stringify([merged.orders,merged.riders]);
     Object.assign(S,merged);localStorage.setItem(KEY,JSON.stringify(S));
-    render();if(verbose)toast('连接成功');
+    // 正在打字就不重绘，等失焦再画（否则每 4 秒重建输入框，光标和输入法都会断）
+    if(isField(document.activeElement)){ needRender=true; }
+    else if(changed||verbose){ needRender=false; render(); }
+    if(verbose)toast('连接成功');
   }catch(e){if(verbose)toast('连接失败：'+e.message)}
   busy=false;
 }
 function mergeState(a,b){
-  const byId={};(b.orders||[]).forEach(o=>byId[o.id]=o);(a.orders||[]).forEach(o=>{
+  const dl=a.dels||{orders:[],riders:[]};
+  const goneO=new Set(dl.orders||[]),goneR=new Set(dl.riders||[]);
+  const byId={};(b.orders||[]).forEach(o=>{if(!goneO.has(o.id))byId[o.id]=o;});(a.orders||[]).forEach(o=>{
+    if(goneO.has(o.id))return;
     const r=byId[o.id];
     if(!r||(o.log||[]).length>=(r.log||[]).length)byId[o.id]=o;});
   const orders=Object.values(byId).sort((x,y)=>y.no-x.no);
-  const rmap={};(a.riders||[]).forEach(r=>rmap[r.id]=r);(b.riders||[]).forEach(r=>rmap[r.id]=r);
+  const rmap={};(a.riders||[]).forEach(r=>{if(!goneR.has(r.id))rmap[r.id]=r});(b.riders||[]).forEach(r=>{if(!goneR.has(r.id))rmap[r.id]=r});
   return {orders,riders:Object.values(rmap),seq:Math.max(a.seq||0,b.seq||0,...orders.map(o=>o.no||0),1000),
     paidMap:null,role:a.role,me:a.me,server:a.server,token:a.token};
 }
 async function pushState(){
   if(!S.server||!S.token)return;
-  try{await fetch(S.server+'/api/state',{method:'POST',headers:{'x-token':S.token,'content-type':'application/json'},
-    body:JSON.stringify({orders:S.orders,riders:S.riders,seq:S.seq})});}catch(e){}
+  try{
+    const r=await fetch(S.server+'/api/state',{method:'POST',headers:{'x-token':S.token,'content-type':'application/json'},
+      body:JSON.stringify({orders:S.orders,riders:S.riders,seq:S.seq,dels:S.dels||{orders:[],riders:[]}})});
+    if(r&&r.ok&&S.dels&&((S.dels.orders||[]).length||(S.dels.riders||[]).length)){ S.dels={orders:[],riders:[]}; save(); }
+  }catch(e){}
 }
 setInterval(()=>{if(S.server&&S.token){syncNow(false)}},4000);
 window.addEventListener('focus',()=>syncNow(false));
@@ -562,6 +573,17 @@ function viewMyOrders(){
    :'<div class="card"><div class="empty">还没有送达的单</div></div>');
 }
 function viewPay2(){document.title='我的单';return viewMyOrders()}
+let editing=false,needRender=false;
+const isField=el=>!!el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName||'');
+document.addEventListener('focusin',e=>{ if(isField(e.target)) editing=true; });
+document.addEventListener('focusout',()=>{ editing=false; setTimeout(()=>{ if(needRender&&!isField(document.activeElement)){ needRender=false; render(); } },250); });
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const d=t&&t.closest&&t.closest('[data-del]');
+  if(d){ if(!confirm('删掉这单？'))return; tomb('orders',d.dataset.del); S.orders=S.orders.filter(o=>o.id!==d.dataset.del); save(); render(); return }
+  const g=t&&t.closest&&t.closest('[data-dr]');
+  if(g){ if(!confirm('删除骑手？历史单保留'))return; tomb('riders',g.dataset.dr); S.riders=S.riders.filter(x=>x.id!==g.dataset.dr); save(); render(); return }
+});
 function render(){
   // 每次同步都会重绘，先记住用户正在输入的内容，画完再填回去
   const keep = {};

@@ -25,11 +25,15 @@ function save() { if (saving) return; saving = true; setTimeout(() => { saving =
 const clients = new Set();
 function broadcast() { for (const c of clients) { try { c.write('data: update\n\n'); } catch (e) {} } }
 function merge(incoming) {
+  const dels = incoming.dels || {};
+  const goneO = new Set(dels.orders || []), goneR = new Set(dels.riders || []);
+  if (goneO.size) state.orders = state.orders.filter(o => !goneO.has(o.id));
+  if (goneR.size) state.riders = state.riders.filter(r => !goneR.has(r.id));
   const map = new Map(state.orders.map(o => [o.id, o]));
   (incoming.orders || []).forEach(o => { if (!o || !o.id) return; const old = map.get(o.id); if (!old || (o.log || []).length >= (old.log || []).length) map.set(o.id, o); });
   state.orders = Array.from(map.values()).sort((a, b) => (b.no || 0) - (a.no || 0));
   const rm = new Map(state.riders.map(r => [r.id, r]));
-  (incoming.riders || []).forEach(r => { if (r && r.id && !rm.has(r.id)) rm.set(r.id, r); });
+  (incoming.riders || []).forEach(r => { if (r && r.id && !rm.has(r.id) && !goneR.has(r.id)) rm.set(r.id, r); });
   state.riders = Array.from(rm.values());
   const nos = state.orders.map(o => o.no || 0);
   state.seq = Math.max.apply(null, [state.seq || 1000, incoming.seq || 0].concat(nos));
