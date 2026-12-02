@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>派单 · 送单</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0f1115;--card:#181b22;--card2:#20242e;--line:#2b303b;--tx:#e8eaed;--dim:#8b93a3;--acc:#ff8a3d;--good:#3ddc84;--bad:#ff5c5c;--blue:#4aa3ff}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;padding-bottom:70px}
+header{position:sticky;top:0;z-index:9;background:#0f1115ee;backdrop-filter:blur(8px);padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:16px;margin:0 0 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+h1 small{font-weight:400;color:var(--dim);font-size:12px}
+nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;background:var(--card2);color:var(--dim);border:0;border-radius:20px;padding:7px 13px;font-size:13px;position:relative}
+nav button.on{background:var(--acc);color:#111;font-weight:600}
+nav button b{position:absolute;top:-4px;right:-2px;background:var(--bad);color:#fff;font-size:10px;border-radius:9px;padding:0 5px;font-weight:600;line-height:15px}
+main{padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.card h2{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 8px;display:flex;justify-content:space-between}
+label{display:block;font-size:12px;color:var(--dim);margin:8px 0 4px}
+input,select,textarea{width:100%;background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;font-family:inherit;outline:none}
+input:focus{border-color:var(--acc)}
+textarea{min-height:56px;resize:vertical}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;background:var(--acc);color:#111;margin-top:12px}
+.btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--line);font-weight:500;padding:12px}
+.btn.ok{background:var(--good)}
+.btn.sm{padding:9px 12px;font-size:13px;width:auto;margin:8px 0 0;border-radius:9px;flex:0 0 auto}
+.list{margin:0;padding:0;list-style:none}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.li-main{font-size:15px}
+.li-sub{font-size:12px;color:var(--dim);margin-top:2px;word-break:break-all;line-height:1.5}
+.money{color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums}
+.empty{color:var(--dim);text-align:center;padding:22px 0;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chips button{background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px 11px;font-size:13px}
+.chips button.on{border-color:var(--acc);color:var(--acc)}
+.big{font-size:28px;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+.hint{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.6}
+.del{color:var(--bad);background:transparent;border:0;font-size:13px;padding:4px 2px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000e;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:99;max-width:86%;text-align:center}
+.toast.on{opacity:1}
+.sel{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+.sel::-webkit-scrollbar{display:none}
+.sel button{flex:0 0 auto;background:var(--card2);border:1px solid var(--line);color:var(--dim);border-radius:9px;padding:8px 12px;font-size:13px}
+.sel button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+.tag{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.t-wait{background:#3a2f10;color:#ffc94a}
+.t-grab{background:#12304d;color:var(--blue)}
+.t-send{background:#123a26;color:var(--good)}
+.t-done{background:#2b303b;color:var(--dim)}
+.t-cancel{background:#3a1616;color:var(--bad)}
+.opt{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.opt button{margin:0;padding:13px;text-align:left}
+.banner{background:#2a1d10;border:1px solid #4a3218;border-radius:12px;padding:10px 12px;font-size:13px;color:#ffcf9a;margin-bottom:10px;line-height:1.6}
+.mode{display:flex;gap:6px;margin-bottom:10px}
+.mode button{flex:1;background:var(--card2);border:1px solid var(--line);color:var(--dim);border-radius:10px;padding:10px;font-size:14px}
+.mode button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="title">派单 · 送单</span><small id="who"></small></h1>
+  <nav id="nav"></nav>
+</header>
+<main id="view"></main>
+<div class="toast" id="toast"></div>
+<script>
+const KEY='rider_dispatch_v1';
+const S=Object.assign({riders:[],orders:[],role:'',me:'',seq:1000,bot:'',botToken:'',webhook:''},JSON.parse(localStorage.getItem(KEY)||'{}'));
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const pad=n=>String(n).padStart(2,'0');
+const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const yuan=v=>(Math.round(v*100)/100).toFixed(2);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT;
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800)};
+const riderName=id=>(S.riders.find(r=>r.id===id)||{}).name||'—';
+const ST={wait:['待抢','t-wait'],grab:['已接','t-grab'],send:['配送中','t-send'],done:['已送达','t-done'],cancel:['已取消','t-cancel']};
+const tag=s=>'<span class="tag '+ST[s][1]+'">'+ST[s][0]+'</span>';
+
+// ---------------- 角色 ----------------
+function viewRole(){
+  return '<div class="card"><h2>你是</h2>'+
+   '<div class="opt">'+
+   '<button class="btn" data-role="boss">我是派单的（店里 / 管理员）<br><small style="font-weight:400;opacity:.7">发单、指派骑手、看骑手业绩、结账</small></button>'+
+   '<button class="btn sec" data-role="rider">我是骑手<br><small style="color:#8b93a3;font-weight:400">抢单、接单、确认送达、看自己的结算</small></button>'+
+   '</div><div class="hint">角色存在这台手机浏览器里，随时能在右上角页面里切换。</div></div>';
+}
+function bindRole(){document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{S.role=b.dataset.role;save();
+  if(S.role==='rider'&&!S.riders.length)toast('先让派单的在「骑手」里加你');
+  tab=S.role==='rider'?'grabb':'pub';render()})}
+
+// ---------------- 粘贴识别 ----------------
+function parseOrder(text){
+  if(!text) return null;
+  let t = String(text).replace(/\r/g,'\n').replace(/[\u3000\t]/g,' ').replace(/[ \t]+/g,' ')
+        .replace(/([:：])\s*/g,'$1');
+  const r = {phone:'',addr:'',name:'',amount:'',cod:'',note:'',ice:'',cups:[]};
+  const grab = re => { const m = t.match(re); if(m){ t = t.replace(m[0],' '); return (m[1]||'').trim(); } return ''; };
+
+  // ① 手机号
+  const m = t.match(/(?:\+?86[-\s]?)?(1[3-9]\d{9})(?!\d)/);
+  if(m){ r.phone = m[1]; t = t.replace(m[0],' '); }
+  else { const l = t.match(/(?:0\d{2,3}[-\s]?)?\d{7,8}(?!\d)/); if(l){ r.phone = l[0].replace(/\s/g,''); t = t.replace(l[0],' '); } }
+
+  // ② 代收货款 → 金额
+  r.cod = grab(/(?:代收(?:货款)?|到付|货到付款)[^\d\n]{0,6}(\d+(?:\.\d{1,2})?)\s*(?:元|块)?/);
+  r.amount = grab(/[¥￥]\s*(\d+(?:\.\d{1,2})?)/) || grab(/(\d+(?:\.\d{1,2})?)\s*(?:元|块)/);
+
+  // ②.5 冰度 + 杯数：椰子水按 冰/不冰(去冰 少冰 多冰 常温) 分杯统计
+  // 手动扫描，保证"不冰"整体优先、杯数可在前(3杯冰)或后(冰3杯)、不会把楼门牌号误吃
+  const ICEWORDS = ["不要冰","不加冰","不冰","去冰","少冰","多冰","常温","热的","热的","热","冰"];
+  const normIce = k => /^(不要冰|不加冰)$/.test(k) ? "不冰" : /^热/.test(k) ? "常温" : k;
+  let work = String(t), outTxt = "", agg = {}, hasIce = false, i = 0;
+  const isNumAt = j => { let k = j; while(k < work.length && /\s/.test(work[k])) k++; const st = k;
+    while(k < work.length && /\d/.test(work[k])) k++; return k > st ? {n: parseInt(work.slice(st,k),10), end: k} : null; };
+  while(i < work.length){
+    let hit = null;
+    for(const w of ICEWORDS){ if(work.startsWith(w, i)){ hit = w; break; } }
+    if(hit){
+      // 右边的"度/开/糖/水"说明不是冰度词
+      const nx = work[i + hit.length] || "";
+      if(/[度开糖水柜箱袋盖泡糖]/.test(nx)){ outTxt += hit; i += hit.length; continue; }
+      hasIce = true;
+      const kind = normIce(hit);
+      let cnt = null;
+      let j = i + hit.length;
+      const nm = work.slice(j).match(/^\s*(?:的)?\s*(?:杯|份|瓶)?\s*(\d+)(?!\d)/);
+      if(nm){ cnt = parseInt(nm[1],10); j = j + nm[0].length; }
+      agg[kind] = (agg[kind]||0) + (cnt == null ? 1 : cnt);
+      i = j; continue;
+    }
+    // 倒装：数字(+杯/份/瓶)紧跟冰度词
+    const prevCh = i > 0 ? work[i-1] : ""; 
+    const dn = /^(\d+)\s*(?:杯|份|瓶)?\s*(?:的)?\s*/.exec(work.slice(i));
+    if(dn && /[\u4e00-\u9fa5]/.test(prevCh) && !/[\s，,]/.test(prevCh) && dn[0].length <= 1 + (dn[1]||"").length){ /* 紧贴汉字，不当作杯数 */ }
+    const prevC = i > 0 ? work[i-1] : " ";
+    const numLen = dn ? dn[1].length : 0;
+    const okPos = i === 0 || /[\s，,。;；]/.test(prevC);
+    if(dn && okPos && numLen <= 2){
+      const after = work.slice(i + dn[0].length);
+      const w2 = ICEWORDS.find(w => after.startsWith(w) && !/[度开糖水柜箱袋盖泡]/.test(after[w.length]||""));
+      if(w2){ hasIce = true; const kind = normIce(w2); agg[kind] = (agg[kind]||0) + parseInt(dn[1],10);
+        i = i + dn[0].length + w2.length; continue; }
+    }
+    outTxt += work[i]; i++;
+  }
+  if(hasIce){
+    r.cups = Object.keys(agg).map(k=>({ice:k, n:agg[k]}));
+    r.ice = r.cups.map(c=>c.ice).join("/");
+    r.total = r.cups.reduce((a,c)=>a+c.n,0);
+    t = outTxt.replace(/\u0001/g," ").replace(/(^|[\s，,])(杯|份|瓶)(?=[\s，,。]|$)/g,"$1").replace(/\s+/g," ");
+  } else { r.total = 0; }
+
+  // ③ 剥标签词，保留值
+  const payNote = /微信支付|支付宝|现金|已付款|预付|已付/.exec(t);
+  t = t.replace(/微信支付|支付宝|现金|已付款|预付|已付/g,' ');
+  t = t.replace(/(收件人|收货人|联系人|客户|姓名|称呼|下单人|手机号码|手机号|手机|联系电话|电话|联系方式|送货地址|收货地址|地址|商品|货品|备注|订单|微信|同号|如下)/g,' ');
+
+  // ④ 切块
+  const chunks = t.split(/[\n，,。;；|]+|\s{2,}|(?<=\d)\s+(?=[\u4e00-\u9fa5]{2,})/)
+    .map(x=>x.replace(/^[\s:：]+|[\s:：]+$/g,'')).filter(Boolean);
+  const FOOD = /(麻辣烫|奶茶|蛋糕|外卖|帮买|香烟|烟|酒|饮料|饭|粉|面|咖啡|水果|快递|套餐|小吃|烧烤|份|杯|瓶|盒|碗|件|斤)/;
+  const CNUM = /^\d+\s*(份|杯|个|瓶|件|斤|盒|套餐|碗|串)/;
+  const GOODS = /(椰子水|椰子|椰水|饮料|奶茶|咖啡|外卖|麻辣烫|蛋糕|果汁|冰饮|杯|份)/;
+  const WHERE = /(省|市|区|县|镇|乡|路|街|巷|弄|村|道|号|小区|花园|大厦|广场|公寓|苑|院|城|湾|园|栋|幢|座|单元|号楼|楼|层|室|门牌|东门|西门|南门|北门|对面|旁边|附近|左手|右手|排|市场)/;
+  const score = c => {
+    let v = 0;
+    if(/(省|市|区|县)/.test(c)) v += 2;
+    if(/(路|街|巷|弄|村|道)/.test(c)) v += 3;
+    if(/(号|小区|花园|大厦|广场|公寓|苑|院|城|湾|园)/.test(c)) v += 3;
+    if(/(栋|幢|座|单元|号楼)/.test(c)) v += 3;
+    if(/(室|门牌|层|楼|东门|西门|南门|北门|对面|旁边|附近|左手|右手|排|市场)/.test(c)) v += 2;
+    if(/\d/.test(c)) v += 1;
+    if(/^[\u4e00-\u9fa5]{2,4}$/.test(c)) v -= 5;
+    if(FOOD.test(c) || CNUM.test(c)) v -= 2;
+    return v + Math.min(c.length,16)/10;
+  };
+
+  // ⑤ 地址 = 最高分块 + 相邻楼门牌块
+  if(chunks.length){
+    let bi = 0, bs = -99; chunks.forEach((c,i)=>{ const v = score(c); if(v > bs){ bs = v; bi = i; } });
+    if(bs >= 2){
+      const parts = [chunks[bi]]; chunks[bi] = '';
+      for(let j = bi+1; j < chunks.length; j++){
+        const c = chunks[j]; if(!c) continue;
+        if(CNUM.test(c) || /^\d+\s*(份|杯|个|瓶|件|斤|盒)/.test(c)) break;
+        if(WHERE.test(c) && c.length <= 16 && !/^[\u4e00-\u9fa5]{2,4}$/.test(c)){ parts.push(c); chunks[j] = ''; continue; }
+        if(FOOD.test(c)) break;
+        if(WHERE.test(c) && c.length <= 16 && !/^[\u4e00-\u9fa5]{2,4}$/.test(c)){ parts.push(c); chunks[j] = ''; }
+        else break;
+      }
+      // 地址块里夹带了商品（如 "第三排 麻辣烫1份"）→ 截断，后半段进备注
+      for(let k=1;k<parts.length;k++){
+        if(FOOD.test(parts[k])||CNUM.test(parts[k])){
+          const ci = chunks.indexOf(parts[k]);
+          if(ci>=0) chunks[ci] = parts[k]; else chunks.push(parts[k]);
+          parts.length = k; break;
+        }
+      }
+      r.addr = parts.join(' ').replace(/\s+/g,' ').trim();
+      // 若地址块里带名字前缀（"孙姐 幸福里小区..."），把名字留在 chunks 里供姓名识别
+      const pm2 = r.addr.match(/^([\u4e00-\u9fa5]{2,4})[\s，,]+([\s\S]{2,})$/);
+      if(pm2 && !FOOD.test(pm2[1]) && !WHERE.test(pm2[1])){ chunks.unshift(pm2[1]); r.addr = pm2[2].trim(); }
+    }
+  }
+
+  // ⑥ 姓名
+  const left = chunks.filter(Boolean);
+  const cleanName = n => n.replace(/[^\u4e00-\u9fa5·]/g,'');
+  for(let i=0;i<left.length;i++){
+    const c = left[i];
+    if(/^[\u4e00-\u9fa5]{2,4}$/.test(c) && !FOOD.test(c) && !GOODS.test(c)){ r.name = c; left[i]=''; break; }
+  }
+  if(!r.name){
+    for(let i=0;i<left.length;i++){
+      const fr = left[i].match(/^([\u4e00-\u9fa5]{2,3})(?:\s+|(?=[\u4e00-\u9fa5]{0,6}(?:路|街|号|区|县|市)))([\s\S]+)$/);
+      if(fr && !FOOD.test(fr[1]) && !WHERE.test(fr[1])){ r.name = fr[1]; left[i] = fr[2]; break; }
+    }
+  }
+  if(!r.name && r.addr){
+    const mm = r.addr.match(/^([\u4e00-\u9fa5]{2,4})[\s，,]+([\s\S]{2,})$/);
+    if(mm && !FOOD.test(mm[1]) && !WHERE.test(mm[1])){ r.name = mm[1]; r.addr = mm[2].trim(); }
+  }
+  if(!r.name){ // 兜底：整段里第一个像名字的 2~3 字
+    for(const c of left){ const g = c.match(/^([\u4e00-\u9fa5]{2,3})/); if(g && !FOOD.test(g[1]) && !WHERE.test(g[1])){ r.name = g[1]; break; } }
+  }
+  if(!r.name && r.addr){ // 地址里"XX对面/旁边"的 XX 往往就是收货人
+    const q = chunks.filter(Boolean).join(' ');
+    const mm2 = q.match(/([一-龥]{2,3})(?:家)?(?=对面|旁边|门口|店里)/);
+    if(mm2 && !FOOD.test(mm2[1])) r.name = mm2[1];
+  }
+  r.name = cleanName(r.name||'').replace(/^(楼下|小区|店里|对面|旁边)/,'');
+  if(/^(椰子水|椰子|椰水|饮料|奶茶|咖啡|外卖|麻辣烫|蛋糕|果汁)$/.test(r.name)) r.name = '';
+  r.name = r.name.replace(/[杯份瓶]$/,'');
+  if(r.name && /(路|街|号|栋|楼|室|小区)/.test(r.name)) r.name = '';
+
+  // ⑦ 备注
+  if(payNote) left.push(payNote[0]);
+  r.note = left.filter(Boolean).join(' ').replace(/(^|\s)(杯|份|瓶)(\s|$)/g,' ').replace(/[，,。;；:：|/\\·]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
+  if(r.cod && r.amount === r.cod) r.amount = '';
+  return (r.phone || r.addr || r.name) ? r : null;
+}
+
+let pd = {raw:'',p:null};
+function viewPaste(){
+  const p = pd.p;
+  return '<div class="card"><h2>粘贴客户信息自动识别</h2>'+
+   '<textarea id="raw" placeholder="把客户发来的地址电话整段粘进来，例如：&#10;张三 13800138000 阳光小区3栋2单元501 麻辣烫2份 代收20元"></textarea>'+
+   '<button class="btn sec" id="pasteBtn">从剪贴板读取</button>'+
+   '<button class="btn" id="parseBtn">识别</button>'+
+   (p?'<div class="hint" style="color:#3ddc84">识别结果，可直接修正：</div>'+
+     '<div class="row"><div><label>客户</label><input id="p_name" value="'+esc(p.name)+'"></div><div><label>手机</label><input id="p_phone" type="tel" inputmode="tel" value="'+esc(p.phone)+'"></div></div>'+
+     '<label>地址</label><input id="p_addr" value="'+esc(p.addr)+'">'+
+     '<div class="row"><div><label>商品金额</label><input id="p_amount" type="number" inputmode="decimal" value="'+esc(p.amount)+'"></div>'+
+     '<div><label>代收货款</label><input id="p_cod" type="number" inputmode="decimal" value="'+esc(p.cod)+'"></div></div>'+
+     '<label>冰/不冰杯数（椰子水必填）</label>'+
+     '<div class="chips" id="iceBox">'+ (p.cups&&p.cups.length?p.cups.map(c=>'<button class="on" data-ice="'+esc(c.ice)+'">'+esc(c.ice)+' '+c.n+'杯</button>').join(''):'<span class="hint" style="margin:0">没识别到杯数，点下面按钮加</span>') +'</div>'+
+     '<div class="row" style="margin-top:8px"><select id="iceKind"><option>冰</option><option>不冰</option><option>去冰</option><option>少冰</option><option>多冰</option><option>常温</option></select>'+
+     '<input id="iceN" type="number" inputmode="numeric" placeholder="杯数" style="max-width:90px">'+
+     '<button class="btn sm" id="addIce" style="margin:0;flex:0 0 auto">加</button></div>'+
+     '<label>备注</label><input id="p_note" value="'+esc(p.note)+'">'+
+     '<div class="row"><div><label>骑手运费</label><input id="p_fee" type="number" inputmode="decimal" value="'+esc(p.fee||'')+'"></div>'+
+     '<div><label>派给</label><select id="p_rider"><option value="">抢单池（谁都能抢）</option>'+S.riders.map(r=>'<option value="'+r.id+'">'+esc(r.name)+'</option>').join('')+'</select></div></div>'+
+     '<div class="hint" style="color:'+(p.phone&&p.addr?'#3ddc84':'#ffc94a')+'">'+
+       (p.phone&&p.addr?'识别完整，可直接发':'注意：'+(!p.phone?'手机号未识别 ':'')+(!p.addr?'地址未识别':'')+'，手动补一下更稳')+'</div>'+
+     '<button class="btn" id="sendToRider">发给骑手</button>'+
+     '<div class="hint">发出后骑手端 3 秒内看到，可直接一键导航 / 拨号。</div>'
+    :'<div class="hint">支持 QQ、微信、抖音、美团、外卖平台复制的整段文字；手机号、地址、金额、代收会自动拆出来。</div>')+
+  '</div>';
+}
+function bindPaste(){
+  const ta=document.getElementById('raw');
+  ta.value=pd.raw;
+  ta.oninput=e=>pd.raw=e.target.value;
+  document.getElementById('pasteBtn').onclick=async()=>{
+    try{ const t=await navigator.clipboard.readText(); pd.raw=t; ta.value=t; toast('已读取剪贴板'); }
+    catch(e){ toast('浏览器没给剪贴板权限，手动长按粘贴') }
+  };
+  document.getElementById('parseBtn').onclick=()=>{
+    const p=parseOrder(pd.raw);
+    if(!p){ toast('没识别出信息，检查一下'); return }
+    pd.p=p; render();
+  };
+  const g=id=>document.getElementById(id);
+  if(pd.p){
+    const reIce = () => { const box=document.getElementById('iceBox');
+      if(!box) return;
+      box.innerHTML = (pd.p.cups&&pd.p.cups.length) ? pd.p.cups.map((c,i)=>'<button data-rmi="'+i+'" class="on">'+c.ice+' '+c.n+'杯 ✕</button>').join('') : '<span class="hint" style="margin:0">没识别到杯数</span>';
+      box.querySelectorAll('[data-rmi]').forEach(b=>b.onclick=()=>{ pd.p.cups.splice(+b.dataset.rmi,1); pd.p.total=pd.p.cups.reduce((a,c)=>a+c.n,0); pd.p.ice=pd.p.cups.map(c=>c.ice).join('/'); reIce(); });
+    };
+    reIce();
+    const addIce=document.getElementById('addIce');
+    if(addIce) addIce.onclick=()=>{
+      const k=document.getElementById('iceKind').value, n=parseInt(document.getElementById('iceN').value||'0',10);
+      if(!n) { toast('填杯数'); return; }
+      pd.p.cups = pd.p.cups||[];
+      const ex = pd.p.cups.find(c=>c.ice===k); if(ex) ex.n += n; else pd.p.cups.push({ice:k, n});
+      pd.p.total = pd.p.cups.reduce((a,c)=>a+c.n,0);
+      pd.p.ice = pd.p.cups.map(c=>c.ice).join('/');
+      document.getElementById('iceN').value=''; reIce(); toast('已加 '+k+' '+n+'杯');
+    };
+    ['name','phone','addr','amount','cod','note','fee'].forEach(k=>{const el=g('p_'+k); if(el) el.oninput=()=>pd.p[k]=el.value.trim()});
+    g('p_rider').onchange=()=>pd.p.rider=document.getElementById('p_rider').value;
+    const sel=g('p_rider'); if(pd.p.rider) sel.value=pd.p.rider;
+    g('sendToRider').onclick=()=>{
+      const p=pd.p; if(!p.addr&&!p.name){ toast('地址和客户都没有'); return }
+      S.seq++;
+      S.orders.unshift({id:uid(),no:S.seq,name:p.name,phone:p.phone,addr:p.addr,note:p.note,
+        amount:parseFloat(p.amount||0),fee:parseFloat(p.fee||0),cod:parseFloat(p.cod||0),
+        riderId:p.rider||'',st:p.rider?'grab':'wait',t:nowT(),log:['已派单 '+nowT()+(p.rider?'，指派给'+riderName(p.rider):'')],
+        ice:p.ice||'',cups:p.cups||[],total:p.total||0});
+      save(); const sent = S.orders[0];
+      pushToBot(sent);
+      pd={raw:'',p:null}; toast('已发给骑手 #'+S.seq); if(S.server) pushState(); tab='board'; render();
+    };
+  }
+}
+
+// ---------------- 派单：发单 ----------------
+let nd={amount:'',fee:''};
+function viewPub(){
+  const free=S.orders.filter(o=>o.st==='wait');
+  return '<div class="card"><h2>发一单 <span>编号 #'+(S.seq+1)+'</span></h2>'+
+   '<label>客户 / 收货人</label><input id="f_name" placeholder="张三">'+
+   '<div class="row"><div><label>手机</label><input id="f_phone" type="tel" inputmode="tel" placeholder="选填"></div>'+
+   '<div><label>货到付款</label><input id="f_cod" type="number" inputmode="decimal" placeholder="0"></div></div>'+
+   '<label>送货地址</label><input id="f_addr" placeholder="小区/楼层/门牌">'+
+   '<label>商品 / 备注</label><input id="f_note" placeholder="选填，如 2瓶水 加急">'+
+   '<div class="row"><div><label>商品金额</label><input id="f_amount" type="number" inputmode="decimal" placeholder="0"></div>'+
+   '<div><label>骑手运费</label><input id="f_fee" type="number" inputmode="decimal" placeholder="0"></div></div>'+
+   '<div class="chips">'+[3,4,5,6,8,10].map(v=>'<button data-fee="'+v+'">运费'+v+'</button>').join('')+'</div>'+
+   '<label>指派给（留空=进抢单池）</label><select id="f_rider"><option value="">-- 谁都能抢 --</option>'+
+     S.riders.map(r=>'<option value="'+r.id+'">'+esc(r.name)+'</option>').join('')+'</select>'+
+   '<button class="btn" id="doPub">发布订单</button>'+
+   '<button class="btn sec" id="shareLink">复制「发单」小程序/短链给客户群</button>'+
+  '</div>'+
+  '<div class="card"><h2>抢单池 <span>'+free.length+' 单</span></h2>'+(free.length?'<ul class="list">'+free.map(o=>
+    '<li><div><div class="li-main">'+esc(o.name||'—')+' '+'#'+o.no+'</div><div class="li-sub">'+esc(o.addr||'')+' · 运费 ¥'+yuan(o.fee)+'</div></div>'+
+    '<div style="text-align:right"><div class="money">¥'+yuan(o.fee)+'</div><button class="del" data-del="'+o.id+'">删</button></div></li>').join('')+'</ul>':'<div class="empty">暂无待抢单</div>')+'</div>';
+}
+function bindPub(){
+  document.querySelectorAll('[data-fee]').forEach(b=>b.onclick=()=>document.getElementById('f_fee').value=b.dataset.fee);
+  document.getElementById('doPub').onclick=()=>{
+    const v=id=>document.getElementById(id).value.trim();
+    if(!v('f_addr')&&!v('f_name')){toast('至少填个客户或地址');return}
+    S.seq++;const rid=v('f_rider');
+    S.orders.unshift({id:uid(),no:S.seq,name:v('f_name'),phone:v('f_phone'),addr:v('f_addr'),note:v('f_note'),
+      amount:parseFloat(v('f_amount')||0),fee:parseFloat(v('f_fee')||0),cod:parseFloat(v('f_cod')||0),
+      riderId:rid,st:rid?'grab':'wait',t:nowT(),log:['已发布'+nowT()+(rid?'，指派给'+riderName(rid):'')]});
+    save();pushToBot(S.orders[0]);toast('已发布 #'+S.seq);render();
+  };
+  document.getElementById('shareLink').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(location.href);toast('链接已复制，发到客户群即可点开下单')};
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('删掉这单？')){S.orders=S.orders.filter(o=>o.id!==b.dataset.del);save();render()}});
+}
+
+// ---------------- 派单：订单看板 ----------------
+let boardF='';
+function viewBoard(){
+  const list=S.orders.filter(o=>!boardF||o.st===boardF);
+  return '<div class="sel"><button data-bf="" class="'+(boardF===''?'on':'')+'">全部</button>'+
+   Object.keys(ST).map(k=>'<button data-bf="'+k+'" class="'+(boardF===k?'on':'')+'">'+ST[k][0]+'('+S.orders.filter(o=>o.st===k).length+')</button>').join('')+'</div>'+
+   (list.length?list.map(o=>card(o,true)).join(''):'<div class="card"><div class="empty">没有订单</div></div>');
+}
+function card(o,isBoss){
+  const acts=[];
+  if(isBoss){
+    if(o.st==='wait'||o.st==='grab')acts.push('<select data-asg="'+o.id+'"><option value="">改派给…</option>'+S.riders.map(r=>'<option value="'+r.id+'">'+esc(r.name)+'</option>').join('')+'</select>');
+    if(o.st==='grab')acts.push('<button class="btn ok sm" data-send="'+o.id+'">标记已取货</button>');
+    if(o.st==='send')acts.push('<button class="btn ok sm" data-done="'+o.id+'">标记送达</button>');
+    if(o.st!=='done'&&o.st!=='cancel')acts.push('<button class="btn sec sm" data-cancel="'+o.id+'">取消</button>');
+  }else{
+    if(o.st==='wait')acts.push('<button class="btn sm" data-grab="'+o.id+'">抢这一单</button>');
+    if(o.st==='grab'&&o.riderId===S.me)acts.push('<button class="btn ok sm" data-send="'+o.id+'">已取货</button>');
+    if(o.st==='send'&&o.riderId===S.me)acts.push('<button class="btn ok sm" data-done="'+o.id+'">已送达</button>');
+  }
+  return '<div class="card"><h2>#'+o.no+' · '+o.t+tag(o.st)+'<span class="money">运费 ¥'+yuan(o.fee)+'</span></h2>'+
+   ((o.cups&&o.cups.length)?'<div class="chips" style="margin:0 0 6px">'+o.cups.map(c=>'<button class="on" style="padding:4px 9px">'+esc(c.ice)+' '+c.n+' 杯</button>').join('')+
+     '<button style="padding:4px 9px;background:#2a1d10;border-color:#4a3218;color:#ffcf9a;cursor:default">共 '+(o.total||o.cups.reduce((a,c)=>a+c.n,0))+' 杯</button></div>':'')+
+   '<div class="li-main">'+esc(o.name||'客户')+(o.phone?' <a href="tel:'+esc(o.phone)+'" style="color:var(--blue);text-decoration:none;font-size:13px">'+esc(o.phone)+'</a>':'')+'</div>'+
+   (o.addr?'<div class="row" style="gap:6px;margin-top:6px"><button class="btn sec sm" style="margin:0;padding:8px" data-nav="'+(o.addr+(' '+o.name).trim()).replace(/"/g,'')+'">导航到这个地址</button>'+(o.phone?'<button class="btn sec sm" style="margin:0;padding:8px" data-call="'+esc(o.phone)+'">拨打客户电话</button>':'')+'</div>':'')+
+   '<div class="li-sub">'+esc(o.addr||'无地址')+(o.note?'<br>备注：'+esc(o.note):'')+(o.amount?'<br>商品 ¥'+yuan(o.amount):'')+(o.cod?'<br>到付代收 ¥'+yuan(o.cod):'')+
+   '<br>骑手：'+esc(o.riderId?riderName(o.riderId):'未指派')+'</div>'+
+   (acts.length?'<div class="row" style="flex-wrap:wrap;align-items:center">'+acts.join('')+'</div>':'')+
+   '<div class="li-sub" style="margin-top:6px">'+o.log.map(esc).join(' · ')+'</div></div>';
+}
+function bindBoard(){
+  document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const a=b.dataset.nav;
+    window.open('https://uri.amap.com/search?keyword='+encodeURIComponent(a)+'&callnative=1','_blank')});
+  document.querySelectorAll('[data-call]').forEach(b=>b.onclick=()=>{location.href='tel:'+b.dataset.call});
+  document.querySelectorAll('[data-bf]').forEach(b=>b.onclick=()=>{boardF=b.dataset.bf;render()});
+  const push=(id,fn)=>set(o=>o.id===id,fn);
+  function set(match,fn){const o=S.orders.find(match);if(o){fn(o);save();render()}}
+  document.querySelectorAll('[data-grab]').forEach(b=>b.onclick=()=>{
+    if(!S.me){toast('先去「我的」里填你的骑手名');return}
+    set(o=>o.id===b.dataset.grab,o=>{o.riderId=S.me;o.st='grab';o.log.push('骑手接单 '+nowT())})});
+  document.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>set(o=>o.id===b.dataset.send,o=>{o.st='send';o.log.push('已取货 '+nowT())}));
+  document.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{
+    const o=S.orders.find(x=>x.id===b.dataset.done);
+    if(o&&o.cod>0&&!confirm('这单要代收 ¥'+yuan(o.cod)+'，已收到钱了吗？'))return;
+    set(x=>x.id===b.dataset.done,o=>{o.st='done';o.log.push('已送达 '+nowT())})});
+  document.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>set(o=>o.id===b.dataset.cancel,o=>{o.st='cancel';o.log.push('已取消 '+nowT())}));
+  document.querySelectorAll('[data-asg]').forEach(sel=>sel.onchange=()=>{
+    const rid=sel.value;if(!rid)return;
+    set(o=>o.id===sel.dataset.asg,o=>{o.riderId=rid;o.st=o.st==='wait'?'grab':o.st;o.log.push('指派给'+riderName(rid)+' '+nowT())})});
+}
+
+// ---------------- 骑手：抢单 ----------------
+function viewGrab(){
+  if(!S.me) return '<div class="card"><h2>先登录</h2><div class="hint">去「我的」填名字 + 手机号后四位。</div></div>';
+  const pool=S.orders.filter(o=>o.st==='wait');
+  const mine=S.orders.filter(o=>o.riderId===S.me&&(o.st==='grab'||o.st==='send'));
+  return (S.me?'':'<div class="banner">还没选身份：去「我的」里填骑手名字，或选一个已存在的骑手。</div>')+
+   '<div class="card"><h2>我的进行中 <span>'+mine.length+' 单 · ¥'+yuan(mine.reduce((a,o)=>a+o.fee,0))+'</span></h2>'+
+    (mine.length?mine.map(o=>card(o,false)).join(''):'<div class="empty">手上没单</div>')+'</div>'+
+   '<div class="card"><h2>抢单池 <span>'+pool.length+' 单</span></h2>'+
+    (pool.length?pool.map(o=>card(o,false)).join(''):'<div class="empty">暂时没有新单，下拉等通知</div>')+'</div>';
+}
+
+// ---------------- 骑手结算 ----------------
+function iceSummary(orders){
+  const m={};
+  orders.filter(o=>o.st!=='cancel').forEach(o=>(o.cups||[]).forEach(c=>{ m[c.ice]=(m[c.ice]||0)+c.n; }));
+  return Object.entries(m).map(([k,v])=>({ice:k,n:v}));
+}
+function viewPay(){
+  const rs=S.riders.map(r=>{
+    const done=S.orders.filter(o=>o.riderId===r.id&&o.st==='done');
+    const unpaid=done.filter(o=>!o.paid),sum=unpaid.reduce((a,o)=>a+o.fee,0);
+    return {r,done,unpaid,sum,cod:done.reduce((a,o)=>a+(o.cod||0),0)};
+  }).sort((a,b)=>b.sum-a.sum);
+  return (rs.length?rs.map(x=>'<div class="card"><h2>'+esc(x.r.name)+' <span>'+(x.done.length-x.unpaid.length)+' 单已结 / '+x.unpaid.length+' 单待结</span></h2>'+
+    '<div class="big">¥'+yuan(x.sum)+'</div>'+
+    '<div class="hint">已完成 '+x.done.length+' 单 ｜ 累计运费 ¥'+yuan(x.done.reduce((a,o)=>a+o.fee,0))+(x.cod?' ｜ 经手代收 ¥'+yuan(x.cod):'')+'</div>'+
+    (x.unpaid.length?'<button class="btn" data-pay="'+x.r.id+'">结清 ¥'+yuan(x.sum)+'</button>':'')+
+   '</div>').join(''):'<div class="card"><div class="empty">还没有骑手</div></div>');
+}
+function bindPay(){
+  const ice = iceSummary(S.orders.filter(o=>o.date===undefined||true));
+  const box = document.getElementById('iceSum');
+  if(box){ box.innerHTML = ice.length? ice.map(x=>'<button class="on">'+esc(x.ice)+' '+x.n+' 杯</button>').join('') : '暂无可统计杯数'; }document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
+  const r=S.riders.find(x=>x.id===b.dataset.pay);
+  const u=S.orders.filter(o=>o.riderId===r.id&&o.st==='done'&&!o.paid);
+  const s=u.reduce((a,o)=>a+o.fee,0);
+  if(!confirm('确认付给 '+r.name+' ¥'+yuan(s)+'（'+u.length+' 单）？'))return;
+  const t=new Date().toISOString();u.forEach(o=>{o.paid=true;o.paidAt=t;o.log.push('已结算 '+nowT())});
+  save();toast('已结清 ¥'+yuan(s));render()})}
+
+// ---------------- 骑手管理 ----------------
+function viewRiders(){
+  return '<div class="card"><h2>骑手名单（发单时可指派）</h2><ul class="list">'+S.riders.map(r=>{
+    const n=S.orders.filter(o=>o.riderId===r.id&&o.st==='done').length;
+    return '<li><div class="li-main">'+esc(r.name)+'<div class="li-sub">已完成 '+n+' 单 · 手机 '+(r.phone||'—')+'</div></div><button class="del" data-dr="'+r.id+'">删除</button></li>'}).join('')+
+   (S.riders.length?'':'<li><div class="empty">还没加人</div></li>')+'</ul>'+
+   '<div class="row"><input id="rn" placeholder="骑手名字"><input id="rp" type="tel" inputmode="tel" placeholder="手机号（必填）"></div>'+
+   '<button class="btn" id="addR">添加骑手</button></div>'+
+  '<div class="card"><h2>客户群派单提示</h2><div class="hint">把这一页的链接发到客户群，客户点开就是「下单页」；发到骑手群，骑手点开切到「骑手」就能抢单。共用同一份数据时（见「我的 → 同步」），群里谁抢先到先得，别人会看到「已被接走」。</div></div>';
+}
+function bindRiders(){
+  document.getElementById('addR').onclick=()=>{
+    const n=document.getElementById('rn').value.trim();
+    const ph=document.getElementById('rp').value.trim();
+    if(!n) return;
+    if(!/^1\d{10}$/.test(ph)){ toast('手机号要填对，骑手靠后四位登录'); return }
+    S.riders.push({id:uid(),name:n,phone:ph}); save(); render(); toast('已添加 '+n);};
+  document.querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{if(!confirm('删除骑手？历史单保留'))return;S.riders=S.riders.filter(x=>x.id!==b.dataset.dr);save();render()});
+}
+
+// ---------------- 我的 / 同步 ----------------
+function viewMe(){
+  const me=S.riders.find(r=>r.id===S.me);
+  return '<div class="card"><h2>当前身份</h2>'+
+   '<div class="mode"><button data-role="boss" class="'+(S.role==='boss'?'on':'')+'">派单</button><button data-role="rider" class="'+(S.role==='rider'?'on':'')+'">骑手</button></div>'+
+   (S.role==='rider'
+    ? (S.me
+        ? '<div class="totals"><span>当前骑手</span><b>'+esc(riderName(S.me))+'</b></div><button class="btn sec" id="logout">退出登录</button>'
+        : '<label>你的名字</label><input id="loginName" placeholder="如 小王">'+
+          '<label>手机号后四位</label><input id="loginP4" type="number" inputmode="numeric" maxlength="4" placeholder="4位数字">'+
+          '<button class="btn" id="doLogin">登录</button>'+
+          '<div class="hint">登录一次，这台手机就记住了。</div>')
+    : '<div class="hint">派单模式：可发单、指派、看全部订单和骑手结算。</div>')+
+  '</div>'+
+  '<div class="card"><h2>同步（线上共用数据）</h2>'+
+   '<label>服务器地址（把 sync-server.js 跑在 VPS 上得到）</label><input id="sv" placeholder="http://你的域名:8787" value="'+esc(S.server||'')+'">'+
+   '<label>共享密钥 token</label><input id="tk" placeholder="自定一串随机码" value="'+esc(S.token||'')+'">'+
+   '<label>微信机器人地址（wx-bot.js，可留空）</label><input id="bot" placeholder="http://你的域名:8788" value="'+esc(S.bot||'')+'">'+
+   '<label>机器人 token</label><input id="btk" placeholder="wx-bot.js 的 BOT_TOKEN" value="'+esc(S.botToken||'')+'">'+
+   '<button class="btn" id="saveSync">保存并测试连接</button>'+
+   '<div class="hint">不填也能用：默认数据只在这台手机，靠「导出/导入」传递。填了之后，派单机和骑手手机会自动同步（每 10 秒拉一次）。</div>'+
+  '</div>'+
+  '<div class="card"><h2>数据</h2>'+
+   '<button class="btn sec" id="exAll">导出全部订单 CSV</button>'+
+   '<button class="btn sec" id="bk">导出 JSON 备份</button>'+
+   '<button class="btn sec" id="imp">导入 JSON 备份</button>'+
+   '<div class="hint">共 '+S.orders.length+' 单 · 待抢 '+S.orders.filter(o=>o.st==='wait').length+' · 配送中 '+S.orders.filter(o=>o.st==='send'||o.st==='grab').length+' · 已送达 '+S.orders.filter(o=>o.st==='done').length+'</div></div>';
+}
+function bindMe(){
+  document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{S.role=b.dataset.role;save();tab=S.role==='rider'?'grabb':'pub';render()});
+  const lg=document.getElementById('doLogin');
+  if(lg) lg.onclick=async()=>{
+    const name=document.getElementById('loginName').value.trim();
+    const p4=document.getElementById('loginP4').value.trim();
+    if(!name||p4.length!==4){ toast('名字和后四位都要填'); return }
+    try{
+      const r=await fetch(S.server+'/api/login?t='+encodeURIComponent(S.token||''),{method:'POST',
+        headers:{'content-type':'application/json'},body:JSON.stringify({name,phone4:p4})});
+      const d=await r.json();
+      if(!r.ok){ toast(d.error||'登录失败'); return }
+      S.me=d.rider.id; save(); toast('欢迎 '+d.rider.name); render();
+    }catch(e){ toast('连不上服务器'); }
+  };
+  const lo=document.getElementById('logout');
+  if(lo) lo.onclick=()=>{ S.me=''; save(); render(); };
+  document.getElementById('saveSync').onclick=()=>{
+    S.server=document.getElementById('sv').value.trim().replace(/\/+$/,'');
+    S.token=document.getElementById('tk').value.trim();
+    S.bot=document.getElementById('bot').value.trim().replace(/\/+$/,'');
+    S.botToken=document.getElementById('btk').value.trim();
+    save();syncNow(true); if(S.bot) toast('机器人地址已保存');
+  };
+  document.getElementById('exAll').onclick=()=>{
+    let csv='单号,状态,下单时间,客户,手机,地址,商品金额,骑手运费,到付,骑手,已结算,备注,流程\n';
+    S.orders.slice().reverse().forEach(o=>csv+=['#'+o.no,ST[o.st][0],o.t,o.name,o.phone,o.addr,yuan(o.amount),yuan(o.fee),o.cod?yuan(o.cod):'',o.riderId?riderName(o.riderId):'',o.paid?'是':'否',o.note,o.log.join(' / ')].map(f=>'"'+String(f||'').replace(/"/g,'""')+'"').join(',')+'\n');
+    download('订单导出_'+new Date().toISOString().slice(0,10)+'.csv',csv);
+  };
+  document.getElementById('bk').onclick=()=>download('派单备份_'+Date.now()+'.json',JSON.stringify(S,null,1),'application/json');
+  document.getElementById('imp').onclick=()=>{
+    const f=document.createElement('input');f.type='file';f.accept='.json,application/json';
+    f.onchange=()=>{const fr=new FileReader();fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!confirm('导入会合并数据，继续？'))return;
+      const ids=new Set(S.orders.map(o=>o.id));(d.orders||[]).forEach(o=>{if(!ids.has(o.id))S.orders.push(o)});
+      const rids=new Set(S.riders.map(r=>r.id));(d.riders||[]).forEach(r=>{if(!rids.has(r.id))S.riders.push(r)});
+      S.seq=Math.max(S.seq,d.seq||0);save();render();toast('已导入')}catch(e){toast('格式不对')}};fr.readAsText(f.files[0])};
+    f.click();
+  };
+}
+function download(name,text,type){
+  const b=new Blob([type==='application/json'?text:'\ufeff'+text],{type:(type||'text/csv')+';charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);toast('已导出 '+name);
+}
+
+// ---------------- 推送到微信机器人 ----------------
+async function pushToBot(order){
+  if(!S.bot) return;
+  try{
+    await fetch(S.bot+'/api/push',{method:'POST',
+      headers:{'x-token':S.botToken||'','content-type':'application/json'},
+      body:JSON.stringify({...order, webhook:S.webhook||''})});
+  }catch(e){ console.warn('机器人推送失败', e.message); }
+}
+
+// ---------------- 同步（有服务器才启用） ----------------
+let syncTimer=null,busy=false;
+// 云端同域部署：自动用当前域名 + token 从网址参数拿
+(function(){
+  const q = new URLSearchParams(location.search);
+  const t = q.get('t');
+  if(t) S.token = t;
+  if(location.protocol.startsWith('http')){
+    S.server = location.origin;
+    if(t) S.bot = location.origin;
+    if(!S.botToken) S.botToken = t;
+    localStorage.setItem('rider_dispatch_v1', JSON.stringify(S));
+  }
+})();
+async function syncNow(verbose){
+  if(!S.server||!S.token)return;
+  if(busy)return;busy=true;
+  try{
+    const r=await fetch(S.server+'/api/state',{headers:{'x-token':S.token}});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const remote=await r.json();
+    const merged=mergeState(S,remote);
+    Object.assign(S,merged);localStorage.setItem(KEY,JSON.stringify(S));
+    render();if(verbose)toast('连接成功');
+  }catch(e){if(verbose)toast('连接失败：'+e.message)}
+  busy=false;
+}
+function mergeState(a,b){
+  const byId={};(b.orders||[]).forEach(o=>byId[o.id]=o);(a.orders||[]).forEach(o=>{
+    const r=byId[o.id];
+    if(!r||(o.log||[]).length>=(r.log||[]).length)byId[o.id]=o;});
+  const orders=Object.values(byId).sort((x,y)=>y.no-x.no);
+  const rmap={};(a.riders||[]).forEach(r=>rmap[r.id]=r);(b.riders||[]).forEach(r=>rmap[r.id]=r);
+  return {orders,riders:Object.values(rmap),seq:Math.max(a.seq||0,b.seq||0,...orders.map(o=>o.no||0),1000),
+    paidMap:null,role:a.role,me:a.me,server:a.server,token:a.token};
+}
+async function pushState(){
+  if(!S.server||!S.token)return;
+  try{await fetch(S.server+'/api/state',{method:'POST',headers:{'x-token':S.token,'content-type':'application/json'},
+    body:JSON.stringify({orders:S.orders,riders:S.riders,seq:S.seq})});}catch(e){}
+}
+setInterval(()=>{if(S.server&&S.token){syncNow(false)}},4000);
+window.addEventListener('focus',()=>syncNow(false));
+
+// ---------------- 主渲染 ----------------
+let tab='pub';
+const TABS={boss:[['paste','接单'],['pub','手动发单'],['board','订单'],['pay','结算'],['riders','骑手'],['me','我的']],
+            rider:[['grabb','抢单'],['pay2','我的单'],['me','我的']]};
+function viewMyOrders(){
+  const mine=S.orders.filter(o=>o.riderId===S.me);
+  const done=mine.filter(o=>o.st==='done');
+  return '<div class="card"><h2>我的收入 <span>已完成 '+done.length+' 单</span></h2><div class="big">¥'+yuan(done.filter(o=>!o.paid).reduce((a,o)=>a+o.fee,0))+'</div>'+
+   '<div class="hint">待结账金额 ｜ 累计 ¥'+yuan(done.reduce((a,o)=>a+o.fee,0))+'</div></div>'+
+   (mine.length?mine.map(o=>card(o,false)).join(''):'<div class="card"><div class="empty">还没有单</div></div>');
+}
+function viewPay2(){document.title='我的单';return viewMyOrders()}
+function render(){
+  const tabs=TABS[S.role==='rider'?'rider':'boss'];
+  if(!tabs.find(t=>t[0]===tab))tab=tabs[0][0];
+  if(S.server&&S.token){/* 已启用同步 */}
+  document.getElementById('who').textContent=(S.role==='rider'?(riderName(S.me)+(S.me?'':' 未选身份')):'派单')+(S.server?' · 在线':' · 本机');
+  document.getElementById('nav').innerHTML=tabs.map(([k,t])=>{
+    let n='';
+    if(k==='grabb'&&S.role==='rider'){const c=S.orders.filter(o=>o.st==='wait').length;if(c)n='<b>'+c+'</b>'}
+    if(k==='board'){const c=S.orders.filter(o=>o.st==='wait'||o.st==='grab').length;if(c)n='<b>'+c+'</b>'}
+    return '<button data-tab="'+k+'" class="'+(tab===k?'on':'')+'">'+t+n+'</button>'}).join('');
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+  const V={paste:[viewPaste,bindPaste],pub:[viewPub,bindPub],board:[viewBoard,bindBoard],pay:[viewPay,bindPay],riders:[viewRiders,bindRiders],
+           grabb:[viewGrab,bindBoard],pay2:[viewPay2,bindBoard],me:[viewMe,bindMe]};
+  const [v,b]=V[tab];document.getElementById('view').innerHTML=v();b();
+  if(S.server&&S.token)pushState();
+}
+render();
+</script>
+</body>
+</html>
