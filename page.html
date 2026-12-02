@@ -71,7 +71,7 @@ textarea{min-height:56px;resize:vertical}
 </head>
 <body>
 <header>
-<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v5 · 冰/不冰/常温 三项</div>
+<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v6 · 固定运费4元</div>
   <h1><span id="title">派单 · 送单</span><small id="who"></small></h1>
   <nav id="nav"></nav>
 </header>
@@ -79,6 +79,7 @@ textarea{min-height:56px;resize:vertical}
 <div class="toast" id="toast"></div>
 <script>
 const KEY='rider_dispatch_v1';
+const FEE=4;   // 每单骑手运费固定 4 元
 const S=Object.assign({riders:[],orders:[],role:'',me:'',seq:1000,bot:'',botToken:'',webhook:''},JSON.parse(localStorage.getItem(KEY)||'{}'));
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -171,18 +172,17 @@ function viewPub(){
    '<label style="margin-top:14px">椰子水杯数</label>'+
    '<div class="iceBox">'+iceBtns+'</div>'+
    '<div class="hint" style="color:'+(total?'#3ddc84':'#8b93a3')+'">合计 '+(total||0)+' 杯</div>'+
-   '<div class="row"><div><label>代收货款</label><input id="f_cod" type="number" inputmode="decimal" placeholder="0" value="'+esc(nd.cod||'')+'"></div>'+
-   '<div><label>骑手运费</label><input id="f_fee" type="number" inputmode="decimal" placeholder="0" value="'+esc(nd.fee||'')+'"></div></div>'+
-   '<div class="chips">'+[3,4,5,6,8,10].map(v=>'<button data-fee="'+v+'">运费'+v+'</button>').join('')+'</div>'+
+   '<label>代收货款（选填）</label><input id="f_cod" type="number" inputmode="decimal" placeholder="0" value="'+esc(nd.cod||'')+'">'+
+   '<div class="hint">每单运费固定 ¥'+FEE+'，不用填</div>'+
    '<label>备注（选填）</label><input id="f_note" placeholder="比如 送到隔壁超市" value="'+esc(nd.note||'')+'">'+
    '<label>指派给（留空=进抢单池）</label><select id="f_rider"><option value="">-- 谁都能抢 --</option>'+
      S.riders.map(r=>'<option value="'+r.id+'">'+esc(r.name)+'</option>').join('')+'</select>'+
    '<button class="btn" id="doPub">发给骑手</button>'+
   '</div>'+
   '<div class="card"><h2>抢单池 <span>'+free.length+' 单</span></h2>'+(free.length?'<ul class="list">'+free.map(o=>
-    '<li><div><div class="li-main">'+esc(o.name||'—')+' '+'#'+o.no+' '+(o.cups&&o.cups.length?o.cups.map(c=>c.ice+c.n).join(' '):'')+'</div>'+
-    '<div class="li-sub">运费 ¥'+yuan(o.fee)+'</div></div>'+
-    '<div style="text-align:right"><div class="money">¥'+yuan(o.fee)+'</div><button class="del" data-del="'+o.id+'">删</button></div></li>').join('')+'</ul>':'<div class="empty">暂无待抢单</div>')+'</div>';
+    '<li><div><div class="li-main">'+esc(o.name||'—')+' '+'#'+o.no+' '+(o.cups&&o.cups.length?o.cups.map(c=>c.ice+c.n+'杯').join(' '):'')+'</div>'+
+    '<div class="li-sub">'+(o.cod?'代收 ¥'+yuan(o.cod):'')+'</div></div>'+
+    '<div style="text-align:right"><button class="del" data-del="'+o.id+'">删</button></div></li>').join('')+'</ul>':'<div class="empty">暂无待抢单</div>')+'</div>';
 }
 function bindPub(){
   const qi = document.getElementById('f_quick');
@@ -193,7 +193,7 @@ function bindPub(){
     if(!p){ toast('先写一句，比如 10杯冰的椰子水到花店'); return }
     S.seq++;
     S.orders.unshift({id:uid(),no:S.seq,name:p.name,phone:p.phone,addr:'',note:p.note,
-      amount:0,cod:0,fee:parseFloat(nd.fee||0),
+      amount:0,cod:0,fee:FEE,
       ice:p.ice,cups:p.cups,total:p.total,
       riderId:'',st:'wait',t:nowT(),log:['已派单 '+nowT()]});
     save(); pushToBot(S.orders[0]);
@@ -212,12 +212,10 @@ function bindPub(){
     nd.ice[k]=Math.max(0,(nd.ice[k]||0)+d);
     nd.name=document.getElementById('f_name').value;
     nd.cod=document.getElementById('f_cod').value;
-    nd.fee=document.getElementById('f_fee').value;
     nd.note=document.getElementById('f_note').value;
     render();
   });
-  document.querySelectorAll('[data-fee]').forEach(b=>b.onclick=()=>{document.getElementById('f_fee').value=b.dataset.fee; nd.fee=b.dataset.fee});
-  ['f_name','f_cod','f_fee','f_note'].forEach(id=>{const el=document.getElementById(id); if(el) el.oninput=()=>{nd[id.replace('f_','')]=el.value}});
+  ['f_name','f_cod','f_note'].forEach(id=>{const el=document.getElementById(id); if(el) el.oninput=()=>{nd[id.replace('f_','')]=el.value}});
   document.getElementById('doPub').onclick=()=>{
     const v=id=>document.getElementById(id).value.trim();
     const cups=Object.entries(nd.ice).filter(([k,n])=>n>0).map(([ice,n])=>({ice,n}));
@@ -227,7 +225,7 @@ function bindPub(){
     const rid=v('f_rider');
     const total=cups.reduce((a,c)=>a+c.n,0);
     S.orders.unshift({id:uid(),no:S.seq,name:v('f_name'),phone:'',addr:'',note:v('f_note'),
-      amount:0,cod:parseFloat(v('f_cod')||0),fee:parseFloat(v('f_fee')||0),
+      amount:0,cod:parseFloat(fv('f_cod')||0),fee:FEE,
       ice:cups.map(c=>c.ice).join('/'),cups,total,
       riderId:rid,st:rid?'grab':'wait',t:nowT(),log:['已派单 '+nowT()+(rid?'，指派给'+riderName(rid):'')]});
     save(); pushToBot(S.orders[0]);
@@ -256,12 +254,12 @@ function card(o,isBoss){
     if(o.st==='grab'&&o.riderId===S.me)acts.push('<button class="btn ok sm" data-send="'+o.id+'">已取货</button>');
     if(o.st==='send'&&o.riderId===S.me)acts.push('<button class="btn ok sm" data-done="'+o.id+'">已送达</button>');
   }
-  return '<div class="card"><h2>#'+o.no+' · '+o.t+tag(o.st)+'<span class="money">运费 ¥'+yuan(o.fee)+'</span></h2>'+
+  return '<div class="card"><h2>#'+o.no+' · '+o.t+tag(o.st)+(o.total?'<span>'+o.total+'杯</span>':'')+'</h2>'+
    ((o.cups&&o.cups.length)?'<div class="chips" style="margin:0 0 6px">'+o.cups.map(c=>'<button class="on" style="padding:4px 9px">'+esc(c.ice)+' '+c.n+' 杯</button>').join('')+
      '<button style="padding:4px 9px;background:#2a1d10;border-color:#4a3218;color:#ffcf9a;cursor:default">共 '+(o.total||o.cups.reduce((a,c)=>a+c.n,0))+' 杯</button></div>':'')+
    '<div class="li-main">'+esc(o.name||'客户')+(o.phone?' <a href="tel:'+esc(o.phone)+'" style="color:var(--blue);text-decoration:none;font-size:13px">'+esc(o.phone)+'</a>':'')+'</div>'+
    (o.addr?'<div class="row" style="gap:6px;margin-top:6px"><button class="btn sec sm" style="margin:0;padding:8px" data-nav="'+(o.addr+(' '+o.name).trim()).replace(/"/g,'')+'">导航到这个地址</button>'+(o.phone?'<button class="btn sec sm" style="margin:0;padding:8px" data-call="'+esc(o.phone)+'">拨打客户电话</button>':'')+'</div>':'')+
-   '<div class="li-sub">'+esc(o.addr||'无地址')+(o.note?'<br>备注：'+esc(o.note):'')+(o.amount?'<br>商品 ¥'+yuan(o.amount):'')+(o.cod?'<br>到付代收 ¥'+yuan(o.cod):'')+
+   '<div class="li-sub">'+(o.note?'备注：'+esc(o.note):'')+(o.amount?'<br>商品 ¥'+yuan(o.amount):'')+(o.cod?'<br>到付代收 ¥'+yuan(o.cod):'')+
    '<br>骑手：'+esc(o.riderId?riderName(o.riderId):'未指派')+'</div>'+
    (acts.length?'<div class="row" style="flex-wrap:wrap;align-items:center">'+acts.join('')+'</div>':'')+
    '<div class="li-sub" style="margin-top:6px">'+o.log.map(esc).join(' · ')+'</div></div>';
