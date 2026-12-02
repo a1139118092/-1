@@ -71,7 +71,7 @@ textarea{min-height:56px;resize:vertical}
 </head>
 <body>
 <header>
-<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v8 · 骑手独立页</div>
+<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v9 · 输入不被打断</div>
   <h1><span id="title">派单 · 送单</span><small id="who"></small></h1>
   <nav id="nav"></nav>
 </header>
@@ -328,21 +328,29 @@ function bindPay(){
 
 // ---------------- 骑手管理 ----------------
 function viewRiders(){
-  return '<div class="card"><h2>骑手名单（发单时可指派）</h2><ul class="list">'+S.riders.map(r=>{
+  return '<div class="card"><h2>骑手名单（发单时可指派）</h2><ul class="list" id="rlist">'+S.riders.map(r=>{
     const n=S.orders.filter(o=>o.riderId===r.id&&o.st==='done').length;
     return '<li><div class="li-main">'+esc(r.name)+'<div class="li-sub">已完成 '+n+' 单 · 手机 '+(r.phone||'—')+'</div></div><button class="del" data-dr="'+r.id+'">删除</button></li>'}).join('')+
    (S.riders.length?'':'<li><div class="empty">还没加人</div></li>')+'</ul>'+
-   '<div class="row"><input id="rn" placeholder="骑手名字"><input id="rp" type="tel" inputmode="tel" placeholder="手机号（必填）"></div>'+
+   '<label>骑手名字</label><input id="rn" placeholder="如 小王">'+
+   '<label>手机号（骑手登录用后四位）</label><input id="rp" type="tel" inputmode="numeric" maxlength="11" placeholder="11位手机号">'+
    '<button class="btn" id="addR">添加骑手</button></div>'+
   '<div class="card"><h2>客户群派单提示</h2><div class="hint">把这一页的链接发到客户群，客户点开就是「下单页」；发到骑手群，骑手点开切到「骑手」就能抢单。共用同一份数据时（见「我的 → 同步」），群里谁抢先到先得，别人会看到「已被接走」。</div></div>';
 }
 function bindRiders(){
   document.getElementById('addR').onclick=()=>{
-    const n=document.getElementById('rn').value.trim();
-    const ph=document.getElementById('rp').value.trim();
-    if(!n) return;
-    if(!/^1\d{10}$/.test(ph)){ toast('手机号要填对，骑手靠后四位登录'); return }
-    S.riders.push({id:uid(),name:n,phone:ph}); save(); render(); toast('已添加 '+n);};
+    const rnEl=document.getElementById('rn'), rpEl=document.getElementById('rp');
+    const n=rnEl.value.trim(), ph=rpEl.value.replace(/\D/g,'');
+    if(!n){ toast('先写骑手名字'); rnEl.focus(); return }
+    if(ph.length!==11){ toast('手机号要 11 位数字'); rpEl.focus(); return }
+    if(S.riders.some(r=>r.name===n)){ toast('名字重复了，换一个'); rnEl.focus(); return }
+    S.riders.push({id:uid(),name:n,phone:ph}); save();
+    // 只更新列表，不整页重绘，避免输入被打断
+    const ul=document.getElementById('rlist');
+    if(ul){ ul.insertAdjacentHTML('afterbegin','<li><div class="li-main">'+esc(n)+'<div class="li-sub">已完成 0 单 · 手机 '+esc(ph)+'</div></div><button class="del" data-dr="'+S.riders[S.riders.length-1].id+'">删除</button></li>'); }
+    rnEl.value=''; rpEl.value=''; rnEl.focus();
+    toast('已添加 '+n);
+  };
   document.querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{if(!confirm('删除骑手？历史单保留'))return;S.riders=S.riders.filter(x=>x.id!==b.dataset.dr);save();render()});
 }
 
@@ -527,6 +535,14 @@ function viewMyOrders(){
 }
 function viewPay2(){document.title='我的单';return viewMyOrders()}
 function render(){
+  // 每次同步都会重绘，先记住用户正在输入的内容，画完再填回去
+  const keep = {};
+  try {
+    document.querySelectorAll('input,select').forEach(el=>{
+      if(el && el.id && (el.value||el.id==='f_quick'||el.id==='rn'||el.id==='rp')) keep[el.id] = el.value;
+    });
+  } catch(e){}
+  const focusId = (document.activeElement && document.activeElement.id) || '';
   let tabs=TABS[S.role==='rider'?'rider':'boss'];
   if(S.role==='rider' && !S.me) tabs=[['rlogin','登录']];
   if(!tabs.find(t=>t[0]===tab))tab=tabs[0][0];
@@ -541,6 +557,9 @@ function render(){
   const V={rlogin:[viewRLogin,bindRLogin],pub:[viewPub,bindPub],board:[viewBoard,bindBoard],pay:[viewPay,bindPay],riders:[viewRiders,bindRiders],
            grabb:[viewGrab,bindBoard],pay2:[viewPay2,bindBoard],me:[viewMe,bindMe]};
   const [v,b]=V[tab];document.getElementById('view').innerHTML=v();b();
+  // 恢复输入内容
+  Object.keys(keep).forEach(id=>{ const el=document.getElementById(id); if(el && !el.value) el.value = keep[id]; });
+  if(focusId){ const el=document.getElementById(focusId); if(el){ try{ el.focus(); el.setSelectionRange(el.value.length, el.value.length); }catch(e){} } }
   if(S.server&&S.token)pushState();
 }
 render();
