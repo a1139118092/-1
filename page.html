@@ -71,7 +71,7 @@ textarea{min-height:56px;resize:vertical}
 </head>
 <body>
 <header>
-<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v7 · 只有冰/常温</div>
+<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v8 · 骑手独立页</div>
   <h1><span id="title">派单 · 送单</span><small id="who"></small></h1>
   <nav id="nav"></nav>
 </header>
@@ -290,8 +290,8 @@ function viewGrab(){
   if(!S.me) return '<div class="card"><h2>先登录</h2><div class="hint">去「我的」填名字 + 手机号后四位。</div></div>';
   const pool=S.orders.filter(o=>o.st==='wait');
   const mine=S.orders.filter(o=>o.riderId===S.me&&(o.st==='grab'||o.st==='send'));
-  return (S.me?'':'<div class="banner">还没选身份：去「我的」里填骑手名字，或选一个已存在的骑手。</div>')+
-   '<div class="card"><h2>我的进行中 <span>'+mine.length+' 单 · ¥'+yuan(mine.reduce((a,o)=>a+o.fee,0))+'</span></h2>'+
+  return ''+
+   '<div class="card"><h2>我的进行中 <span>'+mine.length+' 单</span></h2>'+
     (mine.length?mine.map(o=>card(o,false)).join(''):'<div class="empty">手上没单</div>')+'</div>'+
    '<div class="card"><h2>抢单池 <span>'+pool.length+' 单</span></h2>'+
     (pool.length?pool.map(o=>card(o,false)).join(''):'<div class="empty">暂时没有新单，下拉等通知</div>')+'</div>';
@@ -435,6 +435,8 @@ let syncTimer=null,busy=false;
   const q = new URLSearchParams(location.search);
   const t = q.get('t');
   if(t) S.token = t;
+  if(q.get('r')) S.role = 'rider';   // 骑手入口：?r=1
+  if(q.get('b')) S.role = 'boss';    // 派单入口：?b=1
   if(location.protocol.startsWith('http')){
     S.server = location.origin;
     if(t) S.bot = location.origin;
@@ -475,17 +477,58 @@ window.addEventListener('focus',()=>syncNow(false));
 // ---------------- 主渲染 ----------------
 let tab='pub';
 const TABS={boss:[['pub','发单'],['board','订单'],['pay','结算'],['riders','骑手'],['me','我的']],
-            rider:[['grabb','抢单'],['pay2','我的单'],['me','我的']]};
+            rider:[['grabb','抢单'],['pay2','我的单'],['rlogin','我']]};
+function viewRLogin(){
+  if(S.me) return '<div class="card"><h2>已登录</h2><div class="big" style="font-size:22px">'+esc(riderName(S.me))+'</div>'+
+    '<div class="hint">快手数：'+S.orders.filter(o=>o.riderId===S.me&&o.st==='done').length+' 单</div>'+
+    '<button class="btn sec" id="logout">退出登录</button></div>';
+  return '<div class="card"><h2>骑手登录</h2>'+
+    '<label>你的名字</label><input id="loginName" placeholder="如 小王">'+
+    '<label>手机号后四位</label><input id="loginP4" type="number" inputmode="numeric" maxlength="4" placeholder="4位数字">'+
+    '<button class="btn" id="doLogin">登 录</button>'+
+    '<div class="hint">登录一次，这台手机就记住了，下次打开直接进抢单页。</div></div>';
+}
+function bindRLogin(){
+  const lg=document.getElementById('doLogin');
+  if(lg) lg.onclick=async()=>{
+    const name=document.getElementById('loginName').value.trim();
+    const p4=document.getElementById('loginP4').value.trim();
+    if(!name){ toast('填名字'); return }
+    if(p4.length!==4){ toast('手机后四位要 4 个数字'); return }
+    if(!S.server){ toast('没连上服务器，刷新页面'); return }
+    try{
+      const r=await fetch(S.server+'/api/login?t='+encodeURIComponent(S.token||''),{method:'POST',
+        headers:{'content-type':'application/json'},body:JSON.stringify({name,phone4:p4})});
+      const d=await r.json();
+      if(!r.ok){ toast(d.error||'登录失败'); return }
+      S.me=d.rider.id; save(); toast('欢迎 '+d.rider.name); tab='grabb'; render();
+    }catch(e){ toast('连不上服务器，检查网络'); }
+  };
+  const lo=document.getElementById('logout');
+  if(lo) lo.onclick=()=>{ S.me=''; save(); tab='rlogin'; render(); };
+}
 function viewMyOrders(){
   const mine=S.orders.filter(o=>o.riderId===S.me);
   const done=mine.filter(o=>o.st==='done');
-  return '<div class="card"><h2>我的收入 <span>已完成 '+done.length+' 单</span></h2><div class="big">¥'+yuan(done.filter(o=>!o.paid).reduce((a,o)=>a+o.fee,0))+'</div>'+
-   '<div class="hint">待结账金额 ｜ 累计 ¥'+yuan(done.reduce((a,o)=>a+o.fee,0))+'</div></div>'+
-   (mine.length?mine.map(o=>card(o,false)).join(''):'<div class="card"><div class="empty">还没有单</div></div>');
+  const doing=mine.filter(o=>o.st==='grab'||o.st==='send');
+  const today=dstr(new Date());
+  const tDone=done.filter(o=>o.date===today).length;
+  return '<div class="card"><h2>我送的椰子水</h2>'+
+   '<div class="row" style="text-align:center">'+
+     '<div><div class="big">'+done.length+'</div><div class="hint" style="margin:0">累计单数</div></div>'+
+     '<div><div class="big">'+tDone+'</div><div class="hint" style="margin:0">今天</div></div>'+
+     '<div><div class="big">'+doing.length+'</div><div class="hint" style="margin:0">手上待送</div></div>'+
+   '</div></div>'+
+   (doing.length?'<div class="card"><h2>手上这些还没送完</h2>'+doing.map(o=>card(o,false)).join('')+'</div>':'')+
+   (done.length?'<div class="card"><h2>已送达（最近 30 单）</h2><ul class="list">'+done.slice(-30).reverse().map(o=>
+     '<li><div><div class="li-main">'+esc(o.name||'—')+'</div><div class="li-sub">'+o.t+' · '+(o.cups?o.cups.map(c=>c.ice+c.n+'杯').join(' '):'')+'</div></div>'+
+     '<div class="li-right" style="color:var(--good);font-size:13px">已送达</div></li>').join('')+'</ul></div>'
+   :'<div class="card"><div class="empty">还没有送达的单</div></div>');
 }
 function viewPay2(){document.title='我的单';return viewMyOrders()}
 function render(){
-  const tabs=TABS[S.role==='rider'?'rider':'boss'];
+  let tabs=TABS[S.role==='rider'?'rider':'boss'];
+  if(S.role==='rider' && !S.me) tabs=[['rlogin','登录']];
   if(!tabs.find(t=>t[0]===tab))tab=tabs[0][0];
   if(S.server&&S.token){/* 已启用同步 */}
   document.getElementById('who').textContent=(S.role==='rider'?(riderName(S.me)+(S.me?'':' 未选身份')):'派单')+(S.server?' · 在线':' · 本机');
@@ -495,7 +538,7 @@ function render(){
     if(k==='board'){const c=S.orders.filter(o=>o.st==='wait'||o.st==='grab').length;if(c)n='<b>'+c+'</b>'}
     return '<button data-tab="'+k+'" class="'+(tab===k?'on':'')+'">'+t+n+'</button>'}).join('');
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
-  const V={pub:[viewPub,bindPub],board:[viewBoard,bindBoard],pay:[viewPay,bindPay],riders:[viewRiders,bindRiders],
+  const V={rlogin:[viewRLogin,bindRLogin],pub:[viewPub,bindPub],board:[viewBoard,bindBoard],pay:[viewPay,bindPay],riders:[viewRiders,bindRiders],
            grabb:[viewGrab,bindBoard],pay2:[viewPay2,bindBoard],me:[viewMe,bindMe]};
   const [v,b]=V[tab];document.getElementById('view').innerHTML=v();b();
   if(S.server&&S.token)pushState();
