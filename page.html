@@ -103,8 +103,48 @@ function bindRole(){document.querySelectorAll('[data-role]').forEach(b=>b.onclic
   if(S.role==='rider'&&!S.riders.length)toast('先让派单的在「骑手」里加你');
   tab=S.role==='rider'?'grabb':'pub';render()})}
 
+
+// ---------------- 一句话发单解析 ----------------
+function parseQuick(text){
+  const raw = String(text||'').trim();
+  if(!raw) return null;
+  const r = {name:'',phone:'',ice:'',cups:[],total:0,cod:'',fee:''};
+  let t = raw;
+  // 手机号
+  const m = t.match(/(1[3-9]\d{9})/);
+  if(m){ r.phone = m[1]; t = t.replace(m[0],' '); }
+  // 冰度 + 杯数：支持 "10杯冰的" "冰10杯" "不冰5杯"
+  const ICE = ['不冰','去冰','少冰','多冰','常温','冰'];
+  let work = t, agg = {};
+  for(const k of ICE){
+    // 杯数在前：10杯冰 / 10杯冰的 / 10杯的冰
+    const re1 = new RegExp('(\\d+)\\s*(?:杯|份|瓶)?\\s*(?:的)?\\s*'+k, 'g');
+    work = work.replace(re1, (mm, n) => { agg[k]=(agg[k]||0)+parseInt(n,10); return ' '; });
+    // 杯数在后：冰10杯 / 冰的10杯
+    const re2 = new RegExp(k+'\\s*(?:的)?\\s*(\\d+)\\s*(?:杯|份|瓶)?', 'g');
+    work = work.replace(re2, (mm, n) => { agg[k]=(agg[k]||0)+parseInt(n,10); return ' '; });
+  }
+  // 单个冰度没写杯数（"冰的"）
+  if(!Object.keys(agg).length){
+    for(const k of ICE){ if(work.includes(k)){ agg[k]=1; work=work.replace(k,' '); break; } }
+  }
+  r.cups = Object.keys(agg).map(k=>({ice:k,n:agg[k]}));
+  r.ice = r.cups.map(c=>c.ice).join('/');
+  r.total = r.cups.reduce((a,c)=>a+c.n,0);
+  // 送到哪：到/送/给/去 后面的字
+  const to = work.match(/(?:送到|到|送去|送|去|给)\s*([^\s,，。;；]{2,20})/);
+  if(to) r.name = to[1].replace(/吗|吧|呢|谢谢|$/, '').trim();
+  // 剩下当备注
+  r.note = work.replace(/(?:送到|到|送去|送|去|给)/g,' ').replace(/\s+/g,' ').trim();
+  if(!r.name){ // 没写"到"，取剩下第一段
+    const seg = r.note.split(/[\s,，。;；]+/).filter(Boolean)[0];
+    if(seg) r.name = seg;
+  }
+  return r.total || r.name ? r : null;
+}
+
 // ---------------- 派单：发单 ----------------
-let nd={ice:{}, fee:''};
+let nd={ice:{}, fee:'', quick:'', name:'', note:''};
 function viewPub(){
   const free=S.orders.filter(o=>o.st==='wait');
   const iceBtns=['冰','不冰','去冰','少冰','常温'].map(k=>{
@@ -115,7 +155,15 @@ function viewPub(){
       '<button class="iceBtn" data-ice="1" data-k="'+k+'">+</button></div>';
   }).join('');
   const total=Object.values(nd.ice).reduce((a,b)=>a+b,0);
-  return '<div class="card"><h2>发一单 <span>编号 #'+(S.seq+1)+'</span></h2>'+
+  return '<div class="card"><h2>一句话发单 <span>编号 #'+(S.seq+1)+'</span></h2>'+
+   '<input id="f_quick" placeholder="10杯冰的椰子水到花店 18933333333" value="'+esc(nd.quick||'')+'" style="font-size:17px">'+
+   '<div class="chips" style="margin-top:8px">'+
+     '<button id="quickSend" style="flex:1;background:var(--acc);color:#111;font-weight:600;border:0">直接发出</button>'+
+     '<button id="quickFill">拆到下面改</button>'+
+   '</div>'+
+   '<div class="hint">照着说一句就行：几杯、冰不冰、送到哪、电话（可不写）</div>'+
+  '</div>'+
+  '<div class="card"><h2>手工填 <span>编号 #'+(S.seq+1)+'</span></h2>'+
    '<label>客户称呼（小县城好认路，写"王姐""3号楼李哥"就行）</label>'+
    '<input id="f_name" placeholder="王姐 / 东街理发店 / 3号楼李哥" value="'+esc(nd.name||'')+'">'+
    '<label style="margin-top:14px">椰子水杯数</label>'+
@@ -135,6 +183,27 @@ function viewPub(){
     '<div style="text-align:right"><div class="money">¥'+yuan(o.fee)+'</div><button class="del" data-del="'+o.id+'">删</button></div></li>').join('')+'</ul>':'<div class="empty">暂无待抢单</div>')+'</div>';
 }
 function bindPub(){
+  const qi = document.getElementById('f_quick');
+  if(qi) qi.oninput = e => { nd.quick = e.target.value; };
+  const qs = document.getElementById('quickSend');
+  if(qs) qs.onclick = () => {
+    const p = parseQuick(nd.quick || '');
+    if(!p){ toast('先写一句，比如 10杯冰的椰子水到花店'); return }
+    S.seq++;
+    S.orders.unshift({id:uid(),no:S.seq,name:p.name,phone:p.phone,addr:'',note:p.note,
+      amount:0,cod:0,fee:parseFloat(nd.fee||0),
+      ice:p.ice,cups:p.cups,total:p.total,
+      riderId:'',st:'wait',t:nowT(),log:['已派单 '+nowT()]});
+    save(); pushToBot(S.orders[0]);
+    nd.quick=''; nd.ice={}; toast('已发出 #'+S.seq+' · '+p.total+'杯'); render();
+  };
+  const qf = document.getElementById('quickFill');
+  if(qf) qf.onclick = () => {
+    const p = parseQuick(nd.quick || '');
+    if(!p){ toast('先写一句'); return }
+    nd.name = p.name; nd.ice = {}; p.cups.forEach(c=>nd.ice[c.ice]=c.n); nd.note = p.note;
+    toast('已拆好，可修改'); render();
+  };
   const cur = () => (window.__nd = window.__nd || nd);
   document.querySelectorAll('[data-ice]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.k, d=parseInt(b.dataset.ice,10);
