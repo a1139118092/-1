@@ -71,7 +71,7 @@ textarea{min-height:56px;resize:vertical}
 </head>
 <body>
 <header>
-<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v11 · 切身份先确认</div>
+<div style="background:#ff8a3d;color:#111;font-weight:700;text-align:center;padding:6px;font-size:14px">版本 v12 · 今日/昨日统计</div>
   <h1><span id="title">派单 · 送单</span><small id="who"></small></h1>
   <nav id="nav"></nav>
 </header>
@@ -87,6 +87,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad=n=>String(n).padStart(2,'0');
 const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 const yuan=v=>(Math.round(v*100)/100).toFixed(2);
+const dstr=d=>{const q=v=>String(v).padStart(2,'0');return d.getFullYear()+'-'+q(d.getMonth()+1)+'-'+q(d.getDate())};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastT;
 const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800)};
@@ -230,7 +231,7 @@ function bindPub(){
     const p = parseQuick(nd.quick || '');
     if(!p){ toast('先写一句，比如 10杯冰的椰子水到花店'); return }
     S.seq++;
-    S.orders.unshift({id:uid(),no:S.seq,name:p.name,phone:p.phone,addr:'',note:p.note,
+    S.orders.unshift({id:uid(),no:S.seq,date:dstr(new Date()),ts:Date.now(),name:p.name,phone:p.phone,addr:'',note:p.note,
       amount:0,cod:0,fee:FEE,
       ice:p.ice,cups:p.cups,total:p.total,
       riderId:'',st:'wait',t:nowT(),log:['已派单 '+nowT()]});
@@ -262,7 +263,7 @@ function bindPub(){
     S.seq++;
     const rid=v('f_rider');
     const total=cups.reduce((a,c)=>a+c.n,0);
-    S.orders.unshift({id:uid(),no:S.seq,name:v('f_name'),phone:'',addr:'',note:v('f_note'),
+    S.orders.unshift({id:uid(),no:S.seq,date:dstr(new Date()),ts:Date.now(),name:v('f_name'),phone:'',addr:'',note:v('f_note'),
       amount:0,cod:parseFloat(fv('f_cod')||0),fee:FEE,
       ice:cups.map(c=>c.ice).join('/'),cups,total,
       riderId:rid,st:rid?'grab':'wait',t:nowT(),log:['已派单 '+nowT()+(rid?'，指派给'+riderName(rid):'')]});
@@ -276,7 +277,13 @@ function bindPub(){
 let boardF='';
 function viewBoard(){
   const list=S.orders.filter(o=>!boardF||o.st===boardF);
-  return '<div class="sel"><button data-bf="" class="'+(boardF===''?'on':'')+'">全部</button>'+
+  const today=dstr(new Date()), yest=dstr(new Date(Date.now()-864e5));
+  const dn=S.orders.filter(o=>o.st==='done');
+  const stat=(k,v)=>'<div><div class="big">'+v+'</div><div class="hint" style="margin:0">'+k+'</div></div>';
+  const bar='<div class="card"><h2>送达统计 <span>只算已送达</span></h2><div class="row" style="text-align:center">'+
+    stat('今天',dn.filter(o=>o.date===today).length)+stat('昨天',dn.filter(o=>o.date===yest).length)+stat('一共',dn.length)+'</div>'+
+    (dn.some(o=>!o.date)?'<div class="hint" style="color:#8b93a3">有 '+dn.filter(o=>!o.date).length+' 单是修复前下的，没记日期，只算进「一共」</div>':'')+'</div>';
+  return bar+'<div class="sel"><button data-bf="" class="'+(boardF===''?'on':'')+'">全部</button>'+
    Object.keys(ST).map(k=>'<button data-bf="'+k+'" class="'+(boardF===k?'on':'')+'">'+ST[k][0]+'('+S.orders.filter(o=>o.st===k).length+')</button>').join('')+'</div>'+
    (list.length?list.map(o=>card(o,true)).join(''):'<div class="card"><div class="empty">没有订单</div></div>');
 }
@@ -513,7 +520,7 @@ function mergeState(a,b){
   const byId={};(b.orders||[]).forEach(o=>{if(!goneO.has(o.id))byId[o.id]=o;});(a.orders||[]).forEach(o=>{
     if(goneO.has(o.id))return;
     const r=byId[o.id];
-    if(!r||(o.log||[]).length>=(r.log||[]).length)byId[o.id]=o;});
+    if(!r||(o.log||[]).length>=(r.log||[]).length){byId[o.id]=(r&&r.date&&!o.date)?Object.assign({},o,{date:r.date}):o;}});
   const orders=Object.values(byId).sort((x,y)=>y.no-x.no);
   const rmap={};(a.riders||[]).forEach(r=>{if(!goneR.has(r.id))rmap[r.id]=r});(b.riders||[]).forEach(r=>{if(!goneR.has(r.id))rmap[r.id]=r});
   return {orders,riders:Object.values(rmap),seq:Math.max(a.seq||0,b.seq||0,...orders.map(o=>o.no||0),1000),
@@ -568,12 +575,15 @@ function viewMyOrders(){
   const done=mine.filter(o=>o.st==='done');
   const doing=mine.filter(o=>o.st==='grab'||o.st==='send');
   const today=dstr(new Date());
+  const yest=dstr(new Date(Date.now()-864e5));
   const tDone=done.filter(o=>o.date===today).length;
+  const yDone=done.filter(o=>o.date===yest).length;
   return '<div class="card"><h2>我送的椰子水</h2>'+
    '<div class="row" style="text-align:center">'+
-     '<div><div class="big">'+done.length+'</div><div class="hint" style="margin:0">累计单数</div></div>'+
      '<div><div class="big">'+tDone+'</div><div class="hint" style="margin:0">今天</div></div>'+
-     '<div><div class="big">'+doing.length+'</div><div class="hint" style="margin:0">手上待送</div></div>'+
+     '<div><div class="big">'+yDone+'</div><div class="hint" style="margin:0">昨天</div></div>'+
+     '<div><div class="big">'+done.length+'</div><div class="hint" style="margin:0">累计</div></div>'+
+     '<div><div class="big">'+doing.length+'</div><div class="hint" style="margin:0">待送</div></div>'+
    '</div></div>'+
    (doing.length?'<div class="card"><h2>手上这些还没送完</h2>'+doing.map(o=>card(o,false)).join('')+'</div>':'')+
    (done.length?'<div class="card"><h2>已送达（最近 30 单）</h2><ul class="list">'+done.slice(-30).reverse().map(o=>

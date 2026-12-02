@@ -30,7 +30,7 @@ function merge(incoming) {
   if (goneO.size) state.orders = state.orders.filter(o => !goneO.has(o.id));
   if (goneR.size) state.riders = state.riders.filter(r => !goneR.has(r.id));
   const map = new Map(state.orders.map(o => [o.id, o]));
-  (incoming.orders || []).forEach(o => { if (!o || !o.id) return; const old = map.get(o.id); if (!old || (o.log || []).length >= (old.log || []).length) map.set(o.id, o); });
+  (incoming.orders || []).forEach(o => { if (!o || !o.id) return; const old = map.get(o.id); if (!old || (o.log || []).length >= (old.log || []).length) { if (old && old.date && !o.date) o.date = old.date; map.set(o.id, o); } });
   state.orders = Array.from(map.values()).sort((a, b) => (b.no || 0) - (a.no || 0));
   const rm = new Map(state.riders.map(r => [r.id, r]));
   (incoming.riders || []).forEach(r => { if (r && r.id && !rm.has(r.id) && !goneR.has(r.id)) rm.set(r.id, r); });
